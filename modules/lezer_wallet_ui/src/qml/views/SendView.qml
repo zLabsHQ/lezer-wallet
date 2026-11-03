@@ -1,7 +1,10 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../Format.js" as Fmt
+import "../Palette.js" as Palette
+import "../controls"
 
 // Send native tokens. The privacy mode follows from the accounts:
 // public→public, public→private (shield), private→public (deshield), private→private.
@@ -10,8 +13,9 @@ Item {
     property var store
     property string status: ""
     property string error: ""
+    property bool confirming: false
 
-    readonly property var fromAccount: store.accounts[fromBox.currentIndex] || null
+    readonly property var fromAccount: view.store.accounts[fromPicker.currentIndex] || null
     readonly property string toText: toField.text.trim()
     readonly property string mode: {
         if (!fromAccount || !toText.length) return ""
@@ -25,72 +29,119 @@ Item {
         width: Math.min(parent.width, 640)
         spacing: 10
 
-        Label { text: "From"; color: "#9aa0a6" }
-        ComboBox {
-            id: fromBox
+        Label { text: "FROM ACCOUNT"; color: Palette.muted; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1 }
+        AccountPicker {
+            id: fromPicker
             Layout.fillWidth: true
-            model: store.accounts.map(function (a) { return (a.kind === "private" ? "🔒 " : "") + Fmt.label(a) + "  " + Fmt.shortId(a.account_id) })
+            model: view.store.accounts.map(function (a) {
+                return (a.kind === "private" ? "Private  /  " : "Public  /  ") + Fmt.label(a) + "  /  " + Fmt.shortId(a.account_id)
+            })
         }
 
-        Label { text: "To (Public/…, an own Private/…, or a lezer:priv1… receive address)"; color: "#9aa0a6" }
-        TextField { id: toField; Layout.fillWidth: true; placeholderText: "Recipient" }
+        Label { text: "RECIPIENT"; color: Palette.muted; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1 }
+        TextEntry { id: toField; Layout.fillWidth: true; placeholderText: "Public/…, Private/… or lezer:priv1…" }
         RowLayout {
             Repeater {
-                model: store.accounts
-                Button {
+                model: view.store.accounts
+                delegate: ActionButton {
+                    required property var modelData
                     visible: !view.fromAccount || modelData.account_id !== view.fromAccount.account_id
-                    text: "→ " + Fmt.label(modelData)
-                    flat: true
+                    text: "Send to " + Fmt.label(modelData)
+                    compact: true
                     onClicked: toField.text = modelData.account_id
                 }
             }
         }
 
-        Label { text: "Amount"; color: "#9aa0a6" }
-        TextField { id: amountField; Layout.fillWidth: true; placeholderText: "0.0"; inputMethodHints: Qt.ImhFormattedNumbersOnly }
+        Label { text: "AMOUNT"; color: Palette.muted; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1 }
+        TextEntry { id: amountField; Layout.fillWidth: true; placeholderText: "0.0"; inputMethodHints: Qt.ImhFormattedNumbersOnly }
 
         Label {
             visible: view.mode.length > 0
-            Layout.fillWidth: true; wrapMode: Text.Wrap; color: "#fdd663"
+            Layout.fillWidth: true; wrapMode: Text.Wrap; color: Palette.amber
             text: view.mode === "public" ? "Public transfer: sender, recipient and amount are visible on chain."
                 : view.mode === "shielded" ? "Shielding: your public sender and the amount are visible; the recipient stays private. A proof is generated on this device (minutes)."
                 : view.mode === "deshielded" ? "Deshielding: the amount and the public recipient become visible. A proof is generated on this device (minutes)."
                 : "Private transfer: nothing about this transfer is visible on chain. A proof is generated on this device (minutes)."
         }
 
-        Label { visible: view.error.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: "#f28b82"; text: view.error }
-        Label { visible: view.status.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: "#81c995"; text: view.status }
+        Label { visible: view.error.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Palette.red; text: view.error }
+        Label { visible: view.status.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Palette.green; text: view.status }
 
-        Button {
+        ActionButton {
+            Layout.preferredWidth: 170
             text: "Review & send"
-            enabled: view.fromAccount && view.toText.length > 0 && view.atomic.length > 0 && !store.inFlight
-            onClicked: confirm.open()
+            tone: "primary"
+            enabled: view.fromAccount && view.toText.length > 0 && view.atomic.length > 0 && !view.store.inFlight
+            onClicked: view.confirming = true
         }
     }
 
-    Dialog {
-        id: confirm
-        anchors.centerIn: parent
-        width: 460
-        modal: true
-        title: "Confirm " + view.mode + " transfer"
-        standardButtons: Dialog.Cancel | Dialog.Ok
-        Label {
-            wrapMode: Text.Wrap
-            width: confirm.availableWidth
-            text: "Send " + Fmt.toDisplay(view.atomic) + "\nfrom " + (view.fromAccount ? view.fromAccount.account_id : "") + "\nto " + view.toText
-        }
-        onAccepted: {
-            view.error = ""; view.status = "Submitted to the wallet…"
-            store.runJob({ op: "send", from: view.fromAccount.account_id, to: view.toText, amount: view.atomic },
-                         "send", function (st) {
-                if (st.state === "failed") { view.status = ""; view.error = Fmt.errorText(st.error); return }
-                var r = st.result
-                view.status = r.status.state === "included"
-                    ? "Included in block #" + r.status.block_id + " — tx " + r.tx_hash
-                    : "Submitted, not yet included — tx " + r.tx_hash
-                amountField.text = ""
-            })
+    Rectangle {
+        visible: view.confirming
+        anchors.fill: parent
+        z: 10
+        color: "#d9080b10"
+        MouseArea { anchors.fill: parent; onClicked: view.confirming = false }
+        Rectangle {
+            anchors.centerIn: parent
+            width: Math.min(parent.width - 36, 520)
+            height: confirmColumn.implicitHeight + 36
+            radius: 18
+            color: "#111821"
+            border.color: Palette.border
+            MouseArea {
+                anchors.fill: parent
+                onClicked: (mouseEvent) => { mouseEvent.accepted = true }
+            }
+            ColumnLayout {
+                id: confirmColumn
+                anchors.fill: parent
+                anchors.margins: 20
+                spacing: 12
+                Label { text: "Review transfer"; color: Palette.ink; font.pixelSize: 20; font.bold: true; font.family: "Avenir Next" }
+                Label { text: "You are sending " + Fmt.toDisplay(view.atomic) + " LEZ"; color: Palette.accent; font.pixelSize: 16; font.bold: true }
+                Label {
+                    Layout.fillWidth: true
+                    text: "From  " + (view.fromAccount ? view.fromAccount.account_id : "") + "\nTo  " + view.toText + "\nMode  " + view.mode
+                    color: Palette.muted
+                    font.pixelSize: 11
+                    font.family: "Menlo"
+                    wrapMode: Text.WrapAnywhere
+                }
+                Label {
+                    Layout.fillWidth: true
+                    visible: view.mode !== "public"
+                    text: "Private transfers require a local proof and may take several minutes."
+                    color: Palette.amber
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 11
+                }
+                RowLayout {
+                    Layout.alignment: Qt.AlignRight
+                    ActionButton { text: "Cancel"; compact: true; onClicked: view.confirming = false }
+                    ActionButton {
+                        text: "Confirm send"
+                        tone: "primary"
+                        compact: true
+                        enabled: !view.store.inFlight
+                        onClicked: {
+                            view.confirming = false
+                            view.error = ""
+                            view.status = "Submitted to the wallet…"
+                            view.store.runJob({ op: "send", from: view.fromAccount.account_id, to: view.toText, amount: view.atomic },
+                                "send", function (st) {
+                                    if (st.state === "failed") { view.status = ""; view.error = Fmt.errorText(st.error); return }
+                                    var r = st.result
+                                    view.status = r.status.state === "included"
+                                        ? "Included in block #" + r.status.block_id + " — tx " + r.tx_hash
+                                        : "Submitted, not yet included — tx " + r.tx_hash
+                                    amountField.text = ""
+                                })
+                        }
+                    }
+                }
+            }
         }
     }
 }

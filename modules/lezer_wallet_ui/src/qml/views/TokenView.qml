@@ -3,6 +3,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../Format.js" as Fmt
+import "../Palette.js" as Palette
+import "../controls"
 
 // Fungible tokens via the deployed lezer_token program. Balances are exact on-chain reads;
 // the tracked-token list only remembers which token ids this wallet has touched.
@@ -51,12 +53,26 @@ Item {
 
         RowLayout {
             Layout.fillWidth: true
-            Label { text: "Tokens" + (view.tokenProgram ? "" : "  (no lezer_token deployed — run `lezer program deploy lezer_token.bin`)"); color: "#9aa0a6"; Layout.fillWidth: true; elide: Text.ElideRight }
-            TextField {
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                Label { text: "ASSETS"; color: Palette.accent; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1.2 }
+                Label {
+                    text: "Tokens" + (view.tokenProgram ? "" : "  /  no lezer_token deployment on this network")
+                    color: Palette.ink
+                    font.pixelSize: 16
+                    font.bold: true
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                }
+            }
+            TextEntry {
                 id: trackId; placeholderText: "Track token id (Public/…)"; Layout.preferredWidth: 260
             }
-            Button {
+            ActionButton {
                 text: "Track"
+                tone: "primary"
+                compact: true
                 enabled: trackId.text.length > 0
                 onClicked: view.store.call({ op: "token_track", token_id: trackId.text }, function () { trackId.text = ""; view.refresh() })
             }
@@ -70,14 +86,14 @@ Item {
                 required property string modelData
                 readonly property string tokenId: modelData
                 readonly property var info: view.tokens[tokenId]
-                width: ListView.view.width; height: tokenCol.implicitHeight + 24; radius: 8; color: "#1b1f27"
+                width: ListView.view.width; height: tokenCol.implicitHeight + 24; radius: 12; color: Palette.card; border.color: Palette.border
                 ColumnLayout {
                     id: tokenCol
                     anchors.fill: parent; anchors.margins: 12; spacing: 6
                     RowLayout {
                         Layout.fillWidth: true
-                        Label { text: tokenRow.info ? tokenRow.info.symbol : "…"; color: "#e8eaed"; font.bold: true; font.pixelSize: 15 }
-                        Label { text: tokenRow.info ? tokenRow.info.name : ""; color: "#9aa0a6" }
+                        Label { text: tokenRow.info ? tokenRow.info.symbol : "…"; color: Palette.ink; font.bold: true; font.pixelSize: 15 }
+                        Label { text: tokenRow.info ? tokenRow.info.name : ""; color: Palette.muted }
                         Item { Layout.fillWidth: true }
                         Label { text: tokenRow.info ? "supply " + tokenRow.info.total_supply : ""; color: "#9aa0a6"; font.pixelSize: 11 }
                         Label { text: tokenRow.info && tokenRow.info.authority ? "authority " + Fmt.shortId(tokenRow.info.authority) : "fixed supply"; color: "#9aa0a6"; font.pixelSize: 11 }
@@ -96,8 +112,10 @@ Item {
                                 text: Fmt.toDisplayD(view.balanceOf(tokenRow.tokenId, holderRow.modelData.account_id),
                                                      tokenRow.info ? tokenRow.info.decimals : 9)
                             }
-                            Button {
+                            ActionButton {
                                 text: "Send"; enabled: tokenRow.info !== undefined
+                                tone: "soft"
+                                compact: true
                                 onClicked: sendSheet.openFor(tokenRow.tokenId, holderRow.modelData.account_id)
                             }
                         }
@@ -117,18 +135,19 @@ Item {
         ColumnLayout {
             width: parent.width; spacing: 8
             Label { text: "From " + Fmt.shortId(sendSheet.fromAccount); color: "#9aa0a6"; elide: Text.ElideMiddle }
-            ComboBox {
+            AccountPicker {
                 id: toBox; Layout.fillWidth: true
                 model: view.store.accounts.filter(function (a) { return a.kind === "public" && a.account_id !== sendSheet.fromAccount })
-                textRole: "account_id"; displayText: currentText ? Fmt.shortId(currentText) : ""
+                    .map(function (a) { return a.account_id })
             }
-            TextField { id: amountField; placeholderText: "Amount (token units)"; Layout.fillWidth: true }
+            TextEntry { id: amountField; placeholderText: "Amount (token units)"; Layout.fillWidth: true }
             Label { id: sendErr; color: "#f28b82"; wrapMode: Text.Wrap; Layout.fillWidth: true }
             RowLayout {
                 Layout.alignment: Qt.AlignRight
-                Button { text: "Cancel"; onClicked: sendSheet.close() }
-                Button {
+                ActionButton { text: "Cancel"; compact: true; onClicked: sendSheet.close() }
+                ActionButton {
                     text: "Send"; enabled: amountField.text.length > 0 && toBox.currentIndex >= 0
+                    tone: "primary"; compact: true
                     onClicked: {
                         var info = view.tokens[sendSheet.tokenId]
                         var atomic = Fmt.toAtomicD(amountField.text, info ? info.decimals : 9)
