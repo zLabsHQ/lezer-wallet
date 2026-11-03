@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "lezer-wallet",
   "displayName": "Lezer Wallet Suite",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Lezer: LEZ wallet (public & private accounts), provider for Basecamp dApps, and on-chain testimonial & faucet mini-apps.",
   "author": "Lezer Team",
   "license": "MIT OR Apache-2.0",

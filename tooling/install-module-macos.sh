@@ -9,7 +9,9 @@
 # --release downloads the .lgx assets of the given GitHub release tags from
 # origin's repo via `gh`, then installs them.
 #
-# Layout produced (what Basecamp scans at startup):
+# Layout written by this extraction helper. This bypasses Package Manager's
+# install flow and is not sufficient evidence that Basecamp registered a
+# package; use Package Manager for end-to-end install testing.
 #   core   -> "$BC/modules/<name>/"    { manifest.json, metadata.json?, variant,
 #                                       .lgpm-source, assets/, <name>_plugin.dylib, lib*.dylib }
 #   ui_qml -> "$BC/plugins/<name>/"    { manifest.json, metadata.json, variant,

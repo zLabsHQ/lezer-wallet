@@ -1,7 +1,7 @@
 {
   "name": "lezer_wallet_ui",
   "display_name": "Lezer Wallet",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "ui_qml",
   "category": "wallet",
   "description": "Lezer wallet for the Logos Execution Zone: public & private accounts, private transfers, dApp approvals",

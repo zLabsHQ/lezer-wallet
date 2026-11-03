@@ -1,6 +1,6 @@
 {
   "name": "@lezer/provider",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Lezer Wallet Provider SDK for Logos Basecamp dApps (TypeScript & QML)",
   "license": "MIT OR Apache-2.0",
   "type": "module",
