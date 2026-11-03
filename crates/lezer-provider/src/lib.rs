@@ -239,14 +239,16 @@ impl Provider {
 
     // ── Public discovery ───────────────────────────────────────────────────
 
-    /// No account data: only network and lock state.
+    /// Public discovery without account data, including configured program availability.
     pub fn get_status(&self) -> Vec<u8> {
         let s = self.snapshot();
+        let faucet_program_id = self.engine.try_lock().ok().and_then(|engine| engine.faucet_program());
         ok(json!({
             "network_id": s.network_id,
             "sequencer_url": s.sequencer_url,
             "lock_state": s.lock_state,
             "busy": s.in_flight.is_some(),
+            "faucet_program_id": faucet_program_id,
         }))
     }
 
@@ -536,6 +538,9 @@ mod tests {
         let conn: Value = serde_json::from_slice(&p.connect(&dapp, br#"{"displayName":"Testimonials"}"#)).unwrap();
         let rid = conn["request_id"].as_str().unwrap().to_string();
         assert_eq!(p.take_events()[0].name, "approvalRequested");
+        let snapshot = call(&p, &ui(), json!({ "op": "snapshot" }));
+        assert_eq!(snapshot["pending_requests"][0]["request_id"], rid);
+        assert_eq!(snapshot["pending_requests"][0]["kind"], "connect");
 
         // Another module can't read the request.
         let peek: Value = serde_json::from_slice(&p.get_request_status(&other, &rid)).unwrap();
@@ -577,5 +582,6 @@ mod tests {
         let s: Value = serde_json::from_slice(&p.get_status()).unwrap();
         assert!(s.get("accounts").is_none());
         assert_eq!(s["lock_state"], "unlocked");
+        assert!(s.get("faucet_program_id").is_some());
     }
 }

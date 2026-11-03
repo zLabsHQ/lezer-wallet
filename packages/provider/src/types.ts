@@ -105,4 +105,5 @@ export interface ProviderStatus {
   sequencer_url: string;
   lock_state: 'uninitialized' | 'locked' | 'unlocked' | 'deferred_lock_pending';
   busy: boolean;
+  faucet_program_id?: string | null;
 }
