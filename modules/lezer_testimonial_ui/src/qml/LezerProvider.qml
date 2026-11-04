@@ -20,6 +20,7 @@ QtObject {
     signal connected(var accounts)
     signal proposalResolved(var receipt)
     signal failed(string code, string message)
+    signal requestStarted(string requestId, string kind)
 
     function _decode(payload) {
         var v
@@ -29,13 +30,24 @@ QtObject {
         return v
     }
 
-    function _call(method, args, onOk) {
-        if (typeof logos === "undefined" || !logos) { provider.failed("BRIDGE", "Logos bridge unavailable"); return }
+    function _call(method, args, onOk, onErr) {
+        if (typeof logos === "undefined" || !logos) {
+            provider.busy = false
+            var missing = { code: "BRIDGE", message: "Logos bridge unavailable" }
+            if (onErr) onErr(missing)
+            else provider.failed(missing.code, missing.message)
+            return
+        }
         logos.callModuleAsync(moduleName, method, args, function (payload) {
             var r = provider._decode(payload)
-            if (r && r.error) { provider.busy = false; provider.failed(r.error.code || "", r.error.message || "") }
+            if (r && r.error) {
+                provider.busy = false
+                var failure = { code: r.error.code || "BRIDGE", message: r.error.message || "Wallet request failed" }
+                if (onErr) onErr(failure)
+                else provider.failed(failure.code, failure.message)
+            }
             else if (onOk) onOk(r)
-        })
+        }, 30000)
     }
 
     property var _pending: ({})   // request_id -> "connect" | "proposal"
@@ -46,27 +58,54 @@ QtObject {
             if (ids.length === 0) { stop(); return }
             ids.forEach(function (id) {
                 provider._call("get_request_status", [id], function (r) {
-                    if (r.status === "pending" || r.status === "executing") return
+                    if (!r || r.status === "pending" || r.status === "executing") return
                     var kind = provider._pending[id]
-                    var p = Object.assign({}, provider._pending); delete p[id]; provider._pending = p
+                    if (!kind) return
+                    provider._forget(id)
                     provider.busy = false
-                    if (r.status === "rejected") provider.failed(r.code, r.reason)
-                    else if (kind === "connect") {
+                    if (r.status === "rejected") {
+                        provider.failed(r.code || "LZR-3001", r.reason || "Request rejected in wallet")
+                    } else if (kind === "connect" && r.session_token && Array.isArray(r.authorized_accounts)) {
                         provider.sessionToken = r.session_token
                         provider.accounts = r.authorized_accounts
                         provider.connected(r.authorized_accounts)
-                    } else provider.proposalResolved(r.result)
+                    } else if (kind === "proposal" && r.result) {
+                        provider.proposalResolved(r.result)
+                    } else {
+                        provider.failed("BRIDGE", "Unexpected response while waiting for wallet approval")
+                    }
+                }, function (e) {
+                    if (!provider._pending[id]) return
+                    provider._forget(id)
+                    provider.busy = false
+                    provider.failed(e.code || "BRIDGE", e.message || "Could not read wallet request status")
                 })
             })
         }
     }
 
+    function _forget(id) {
+        var p = Object.assign({}, provider._pending)
+        delete p[id]
+        provider._pending = p
+        if (Object.keys(p).length === 0) provider._poll.stop()
+    }
+
     function _track(id, kind) {
-        var p = Object.assign({}, provider._pending); p[id] = kind; provider._pending = p
+        if (!id) {
+            provider.busy = false
+            provider.failed("BRIDGE", "Wallet returned no request id")
+            return
+        }
+        var p = Object.assign({}, provider._pending)
+        p[id] = kind
+        provider._pending = p
+        provider.requestStarted(id, kind)
         provider._poll.start()
     }
 
     function connect() {
+        if (busy) return
         busy = true
         _call("connect", [JSON.stringify({ displayName: displayName, requestPrivateBalanceRead: requestPrivateBalanceRead })],
               function (r) { provider._track(r.request_id, "connect") })
@@ -74,6 +113,7 @@ QtObject {
 
     function propose(intent) {
         if (!sessionToken) { failed("LZR-2001", "not connected"); return }
+        if (busy) return
         busy = true
         _call("propose_transaction", [sessionToken, JSON.stringify(intent)],
               function (r) { provider._track(r.request_id, "proposal") })
@@ -81,6 +121,10 @@ QtObject {
 
     function getBalance(accountId, onOk) {
         _call("get_balance", [sessionToken, accountId], onOk)
+    }
+
+    function getStatus(onOk) {
+        _call("get_status", [], onOk)
     }
 
     function disconnect() {
