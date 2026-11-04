@@ -1,9 +1,9 @@
 module lezer_wallet_provider {
-  version "0.2.0"
+  version "0.2.1"
   description "Lezer LEZ wallet provider: custody, caller-authenticated dApp sessions, digest-bound approvals"
   depends []
 
-  method get_status() -> tstr description "Network, lock state and busy flag (no account data)"
+  method get_status() -> tstr description "Network, lock state, busy flag and configured public faucet program id (no account data)"
   method connect(dapp_info: tstr) -> tstr description "Queue a connection request from the calling module -> {request_id}"
   method get_request_status(request_id: tstr) -> tstr description "Status of a request made by the calling module"
   method disconnect(session_token: tstr) -> tstr description "Revoke the calling module's session"
