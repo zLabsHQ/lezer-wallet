@@ -1,10 +1,10 @@
 {
   "name": "lezer_faucet_ui",
   "display_name": "Lezer Faucet",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "ui_qml",
   "category": "wallet",
-  "description": "Claim 50 LEZ from the on-chain lezer_faucet program through the Lezer wallet",
+  "description": "Check faucet availability and request a 50 LEZ claim on zones where lezer_faucet is deployed",
   "author": "Lezer Team",
   "icon": "src/icons/icon.png",
   "view": "qml/FaucetView.qml",

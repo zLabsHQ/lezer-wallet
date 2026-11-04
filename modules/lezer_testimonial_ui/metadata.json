@@ -1,7 +1,7 @@
 {
   "name": "lezer_testimonial_ui",
   "display_name": "Lezer Testimonials",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "ui_qml",
   "category": "wallet",
   "description": "Publish an LP-0021 testimonial on chain through the Lezer wallet",
